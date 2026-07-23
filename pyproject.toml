@@ -28,6 +28,7 @@ agent = [
 
 [project.scripts]
 cross-border-profit = "cross_border_profit_agent.cli:main"
+cross-border-api = "cross_border_profit_agent.app:run_dev"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -2,7 +2,7 @@
 
 面向“中国进货，美国销售”的跨境选品 Agent。项目目标是输入一个 Amazon 商品、ASIN、关键词或中国货源链接后，自动匹配中美商品，估算到岸成本、关税、Amazon 费用、广告和退货损耗，并输出利润、ROI、风险和采购建议。
 
-> 当前阶段：项目规划与 MVP 设计。还不直接自动采购、自动上架或自动联系供应商。
+> 当前阶段：Phase 4 监控基础能力已开始。还不直接自动采购、自动上架或自动联系供应商。
 
 ## 核心问题
 
@@ -406,6 +406,14 @@ python -m cross_border_profit_agent.cli "examples\sample_analysis.json"
 $env:PYTHONPATH="D:\cross-border-profit-agent\src"
 $env:PYTHONIOENCODING="utf-8"
 python -m cross_border_profit_agent.cli "examples\sample_analysis.json" --format json
+```
+
+监控利润阈值：
+
+```powershell
+$env:PYTHONPATH="D:\cross-border-profit-agent\src"
+$env:PYTHONIOENCODING="utf-8"
+python -m cross_border_profit_agent.cli watch "examples\sample_pipeline_input.json" --format compact
 ```
 
 运行测试：
