@@ -22,6 +22,7 @@ from cross_border_profit_agent.monitoring import (
     build_watch_rule,
     delete_watch_rule,
     evaluate_watch_rule,
+    generate_watch_report,
     load_watch_rules,
     save_watch_rules,
     upsert_watch_rule,
@@ -181,6 +182,8 @@ def _cmd_watch_rule(args: argparse.Namespace) -> None:
         rule = build_watch_rule(
             product_id=args.product_id,
             title=args.title,
+            input_path=args.input,
+            csv_paths=args.csv or [],
             min_net_margin=args.min_margin,
             min_roi=args.min_roi,
             min_net_profit_usd=args.min_profit,
@@ -213,6 +216,58 @@ def _cmd_watch_rule(args: argparse.Namespace) -> None:
         if not path.exists():
             save_watch_rules(path, rules)
         print(json.dumps({"store": str(path), "count": len(rules)}, indent=2, ensure_ascii=False))
+
+
+def _cmd_watch_run(args: argparse.Namespace) -> None:
+    rules = load_watch_rules(args.store)
+    evaluations = []
+    failures = []
+
+    for rule in rules:
+        if not rule.enabled:
+            continue
+        input_path = args.input or rule.input_path
+        if not input_path:
+            failures.append({
+                "rule": to_plain_dict(rule),
+                "error": "Missing input_path. Add --input or save rule with --input.",
+            })
+            continue
+
+        try:
+            data = load_json(input_path)
+            csv_paths = args.csv or rule.csv_paths
+            ctx = PipelineOrchestrator().run(data, csv_paths=csv_paths)
+        except (FileNotFoundError, ValueError, json.JSONDecodeError) as e:
+            failures.append({"rule": to_plain_dict(rule), "input_path": input_path, "error": str(e)})
+            continue
+
+        if not ctx.profit_analysis:
+            failures.append({"rule": to_plain_dict(rule), "input_path": input_path, "logs": ctx.logs})
+            continue
+
+        evaluations.append(evaluate_watch_rule(ctx.profit_analysis, rule))
+
+    report = generate_watch_report(evaluations)
+    report["summary"]["failed"] = len(failures)
+    report["failures"] = failures
+
+    if args.format == "compact":
+        summary = report["summary"]
+        print(f"Total rules evaluated: {summary['total']}")
+        print(f"OK: {summary['ok']}, Alerting: {summary['alerting']}, Failed: {summary['failed']}")
+        print(f"Critical alerts: {summary['critical_alerts']}")
+        for item in report["alerts"]:
+            title = item["snapshot"]["product_title"]
+            print(f"\n{title}: {item['status']}")
+            for alert in item["alerts"]:
+                print(f"  [{alert['severity']}] {alert['message']}")
+        for failure in failures:
+            title = (failure.get("rule") or {}).get("title") or "unknown"
+            print(f"\n{title}: failed")
+            print(f"  {failure.get('error') or failure.get('logs')}")
+    else:
+        print(json.dumps(report, indent=2, ensure_ascii=False, default=str))
 
 
 def main() -> None:
@@ -276,12 +331,20 @@ def main() -> None:
     p_watch_rule.add_argument("--identifier", help="Product ID or title for remove")
     p_watch_rule.add_argument("--product-id", help="Optional product/watch identifier")
     p_watch_rule.add_argument("--title", help="Watch title")
+    p_watch_rule.add_argument("--input", help="Pipeline input JSON path for watch-run")
+    p_watch_rule.add_argument("--csv", action="append", help="Supplier CSV path for watch-run")
     p_watch_rule.add_argument("--min-margin", type=float, default=0.25, help="Minimum net margin")
     p_watch_rule.add_argument("--min-roi", type=float, default=0.50, help="Minimum ROI")
     p_watch_rule.add_argument("--min-profit", type=float, default=0.0, help="Minimum net profit USD")
     p_watch_rule.add_argument("--min-price", type=float, help="Minimum selling price USD")
     p_watch_rule.add_argument("--max-cost", type=float, help="Maximum total cost USD")
     p_watch_rule.add_argument("--disabled", action="store_true", help="Create the rule disabled")
+
+    p_watch_run = sub.add_parser("watch-run", help="Run all saved watch rules and print a report")
+    p_watch_run.add_argument("--store", default="data/watch_rules.json", help="JSON watch rule store")
+    p_watch_run.add_argument("--input", help="Override input JSON path for all rules")
+    p_watch_run.add_argument("--csv", action="append", help="Override supplier CSV path for all rules")
+    p_watch_run.add_argument("--format", choices=["json", "compact"], default="json", help="Output format")
 
     args = parser.parse_args()
     if args.command == "analyze" or args.command is None:
@@ -302,6 +365,8 @@ def main() -> None:
         _cmd_watch(args)
     elif args.command == "watch-rule":
         _cmd_watch_rule(args)
+    elif args.command == "watch-run":
+        _cmd_watch_run(args)
 
 
 if __name__ == "__main__":

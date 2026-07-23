@@ -49,3 +49,12 @@ Current implementation status: Phase 4 monitoring foundation started. Next: pers
 - Added tests for persisted watch rule create/update/delete flow.
 
 Current implementation status: Phase 4 watch rule persistence complete. Next: scheduled monitor runner for saved rules.
+
+## 2026-07-23 (Phase 4 monitor runner)
+
+- Extended watch rules with `input_path` and `csv_paths`, allowing each saved rule to reference its pipeline input.
+- Added CLI `watch-run` to evaluate all enabled rules from a JSON store and print a compact or JSON report.
+- Updated sample watch rule store to bind the silicone mat rule to `examples/sample_pipeline_input.json`.
+- Verified full test suite and `watch-run` CLI.
+
+Current implementation status: Phase 4 saved-rule runner complete. Next: scheduled execution wrapper and weekly markdown report output.

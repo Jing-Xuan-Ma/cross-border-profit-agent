@@ -15,6 +15,8 @@ from cross_border_profit_agent.models import ProfitAnalysis, to_plain_dict
 class WatchRule:
     product_id: str | None = None
     title: str | None = None
+    input_path: str | None = None
+    csv_paths: list[str] = field(default_factory=list)
     min_net_margin: Decimal = Decimal("0.25")
     min_roi: Decimal = Decimal("0.50")
     min_net_profit_usd: Decimal = Decimal("0")
@@ -57,6 +59,8 @@ def build_watch_rule(
     *,
     product_id: str | None = None,
     title: str | None = None,
+    input_path: str | None = None,
+    csv_paths: list[str] | None = None,
     min_net_margin: Decimal = Decimal("0.25"),
     min_roi: Decimal = Decimal("0.50"),
     min_net_profit_usd: Decimal = Decimal("0"),
@@ -67,6 +71,8 @@ def build_watch_rule(
     return WatchRule(
         product_id=product_id,
         title=title,
+        input_path=input_path,
+        csv_paths=list(csv_paths or []),
         min_net_margin=Decimal(str(min_net_margin)),
         min_roi=Decimal(str(min_roi)),
         min_net_profit_usd=Decimal(str(min_net_profit_usd)),
@@ -184,6 +190,8 @@ def watch_rule_from_dict(data: dict[str, Any]) -> WatchRule:
     return build_watch_rule(
         product_id=data.get("product_id"),
         title=data.get("title"),
+        input_path=data.get("input_path"),
+        csv_paths=data.get("csv_paths") or [],
         min_net_margin=data.get("min_net_margin", Decimal("0.25")),
         min_roi=data.get("min_roi", Decimal("0.50")),
         min_net_profit_usd=data.get("min_net_profit_usd", Decimal("0")),

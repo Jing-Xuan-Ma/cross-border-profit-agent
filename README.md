@@ -422,6 +422,7 @@ python -m cross_border_profit_agent.cli watch "examples\sample_pipeline_input.js
 $env:PYTHONPATH="D:\cross-border-profit-agent\src"
 python -m cross_border_profit_agent.cli watch-rule list --store "examples\watch_rules.json"
 python -m cross_border_profit_agent.cli watch-rule add --store "data\watch_rules.json" --product-id "sku-1" --title "Silicone Dish Drying Mat" --min-margin 0.30 --min-roi 0.60
+python -m cross_border_profit_agent.cli watch-run --store "examples\watch_rules.json" --format compact
 ```
 
 运行测试：

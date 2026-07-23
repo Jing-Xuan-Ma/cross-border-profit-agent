@@ -54,6 +54,8 @@ class MonitoringTests(TestCase):
             rule = build_watch_rule(
                 product_id="sku-1",
                 title="Silicone Mat",
+                input_path="examples/sample_pipeline_input.json",
+                csv_paths=["examples/sample_suppliers.csv"],
                 min_net_margin=Decimal("0.30"),
             )
 
@@ -62,6 +64,8 @@ class MonitoringTests(TestCase):
 
             self.assertEqual(len(loaded), 1)
             self.assertEqual(loaded[0].product_id, "sku-1")
+            self.assertEqual(loaded[0].input_path, "examples/sample_pipeline_input.json")
+            self.assertEqual(loaded[0].csv_paths, ["examples/sample_suppliers.csv"])
             self.assertEqual(loaded[0].min_net_margin, Decimal("0.30"))
 
             updated = build_watch_rule(
