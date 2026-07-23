@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=70", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cross-border-profit-agent"
+version = "0.1.0"
+description = "MVP agent toolkit for China-to-US product sourcing profit analysis."
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [
+  { name = "Cross-Border Profit Agent Contributors" }
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6"
+]
+agent = [
+  "pydantic>=2.8",
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "sqlalchemy>=2.0",
+  "redis>=5.0"
+]
+
+[project.scripts]
+cross-border-profit = "cross_border_profit_agent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
