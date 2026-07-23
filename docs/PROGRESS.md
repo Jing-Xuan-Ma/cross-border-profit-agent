@@ -40,3 +40,12 @@ Current implementation status: Phase 2 data integrations complete. Moving to Pha
 - All 28 tests passing.
 
 Current implementation status: Phase 4 monitoring foundation started. Next: persisted watch rules and scheduled refresh/report jobs.
+
+## 2026-07-23 (Phase 4 continued)
+
+- Added JSON persistence helpers for watch rules: load, save, upsert, and delete.
+- Added CLI `watch-rule` command for local rule store management.
+- Added sample `examples/watch_rules.json`.
+- Added tests for persisted watch rule create/update/delete flow.
+
+Current implementation status: Phase 4 watch rule persistence complete. Next: scheduled monitor runner for saved rules.

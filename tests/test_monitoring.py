@@ -1,4 +1,5 @@
 from decimal import Decimal
+from tempfile import TemporaryDirectory
 from unittest import TestCase, main
 
 from cross_border_profit_agent.calculator import analyze_profit
@@ -11,8 +12,11 @@ from cross_border_profit_agent.models import (
 )
 from cross_border_profit_agent.monitoring import (
     build_watch_rule,
+    delete_watch_rule,
     evaluate_watch_rule,
     generate_watch_report,
+    load_watch_rules,
+    upsert_watch_rule,
 )
 
 
@@ -43,6 +47,35 @@ class MonitoringTests(TestCase):
         self.assertEqual(report["summary"]["total"], 2)
         self.assertEqual(report["summary"]["ok"], 1)
         self.assertEqual(report["summary"]["alerting"], 1)
+
+    def test_watch_rules_can_be_saved_updated_and_removed(self):
+        with TemporaryDirectory() as tmp:
+            path = f"{tmp}/watch_rules.json"
+            rule = build_watch_rule(
+                product_id="sku-1",
+                title="Silicone Mat",
+                min_net_margin=Decimal("0.30"),
+            )
+
+            upsert_watch_rule(path, rule)
+            loaded = load_watch_rules(path)
+
+            self.assertEqual(len(loaded), 1)
+            self.assertEqual(loaded[0].product_id, "sku-1")
+            self.assertEqual(loaded[0].min_net_margin, Decimal("0.30"))
+
+            updated = build_watch_rule(
+                product_id="sku-1",
+                title="Silicone Mat",
+                min_net_margin=Decimal("0.35"),
+            )
+            upsert_watch_rule(path, updated)
+
+            loaded = load_watch_rules(path)
+            self.assertEqual(len(loaded), 1)
+            self.assertEqual(loaded[0].min_net_margin, Decimal("0.35"))
+            self.assertTrue(delete_watch_rule(path, "sku-1"))
+            self.assertEqual(load_watch_rules(path), [])
 
 
 def _analysis(selling_price_usd: Decimal):

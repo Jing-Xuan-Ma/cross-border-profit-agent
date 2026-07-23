@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 
 from cross_border_profit_agent.models import ProfitAnalysis, to_plain_dict
 
@@ -177,6 +180,75 @@ def generate_watch_report(evaluations: list[WatchEvaluation]) -> dict[str, objec
     }
 
 
+def watch_rule_from_dict(data: dict[str, Any]) -> WatchRule:
+    return build_watch_rule(
+        product_id=data.get("product_id"),
+        title=data.get("title"),
+        min_net_margin=data.get("min_net_margin", Decimal("0.25")),
+        min_roi=data.get("min_roi", Decimal("0.50")),
+        min_net_profit_usd=data.get("min_net_profit_usd", Decimal("0")),
+        min_selling_price_usd=data.get("min_selling_price_usd"),
+        max_total_cost_usd=data.get("max_total_cost_usd"),
+        enabled=bool(data.get("enabled", True)),
+    )
+
+
+def load_watch_rules(path: str | Path) -> list[WatchRule]:
+    store_path = Path(path)
+    if not store_path.exists():
+        return []
+
+    with store_path.open("r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    if isinstance(data, dict):
+        rows = data.get("rules", [])
+    elif isinstance(data, list):
+        rows = data
+    else:
+        raise ValueError("watch rule store must contain a JSON object or array")
+
+    if not isinstance(rows, list):
+        raise ValueError("watch rule store 'rules' must be a list")
+    return [watch_rule_from_dict(row) for row in rows if isinstance(row, dict)]
+
+
+def save_watch_rules(path: str | Path, rules: list[WatchRule]) -> Path:
+    store_path = Path(path)
+    store_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"rules": [to_plain_dict(rule) for rule in rules]}
+    with store_path.open("w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    return store_path
+
+
+def upsert_watch_rule(path: str | Path, rule: WatchRule) -> list[WatchRule]:
+    rules = load_watch_rules(path)
+    key = _rule_key(rule)
+    replaced = False
+    updated: list[WatchRule] = []
+    for existing in rules:
+        if _rule_key(existing) == key:
+            updated.append(rule)
+            replaced = True
+        else:
+            updated.append(existing)
+    if not replaced:
+        updated.append(rule)
+    save_watch_rules(path, updated)
+    return updated
+
+
+def delete_watch_rule(path: str | Path, identifier: str) -> bool:
+    rules = load_watch_rules(path)
+    remaining = [rule for rule in rules if identifier not in {rule.product_id, rule.title}]
+    if len(remaining) == len(rules):
+        return False
+    save_watch_rules(path, remaining)
+    return True
+
+
 def _add_below_alert(
     alerts: list[WatchAlert],
     *,
@@ -200,3 +272,11 @@ def _optional_decimal(value: Decimal | int | float | str | None) -> Decimal | No
     if value is None:
         return None
     return Decimal(str(value))
+
+
+def _rule_key(rule: WatchRule) -> str:
+    if rule.product_id:
+        return f"id:{rule.product_id}"
+    if rule.title:
+        return f"title:{rule.title}"
+    raise ValueError("watch rule requires product_id or title")

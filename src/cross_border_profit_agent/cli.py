@@ -18,7 +18,14 @@ from cross_border_profit_agent.logistics_templates import (
     list_methods,
 )
 from cross_border_profit_agent.models import Product, to_plain_dict
-from cross_border_profit_agent.monitoring import build_watch_rule, evaluate_watch_rule
+from cross_border_profit_agent.monitoring import (
+    build_watch_rule,
+    delete_watch_rule,
+    evaluate_watch_rule,
+    load_watch_rules,
+    save_watch_rules,
+    upsert_watch_rule,
+)
 from cross_border_profit_agent.rates import get_rate_cny_per_usd
 from cross_border_profit_agent.report import render_markdown
 
@@ -162,6 +169,52 @@ def _cmd_watch(args: argparse.Namespace) -> None:
         print(json.dumps(to_plain_dict(evaluation), indent=2, ensure_ascii=False, default=str))
 
 
+def _cmd_watch_rule(args: argparse.Namespace) -> None:
+    if args.action == "list":
+        rules = load_watch_rules(args.store)
+        print(json.dumps([to_plain_dict(rule) for rule in rules], indent=2, ensure_ascii=False))
+        return
+
+    if args.action == "add":
+        if not args.product_id and not args.title:
+            raise SystemExit("watch-rule add requires --product-id or --title")
+        rule = build_watch_rule(
+            product_id=args.product_id,
+            title=args.title,
+            min_net_margin=args.min_margin,
+            min_roi=args.min_roi,
+            min_net_profit_usd=args.min_profit,
+            min_selling_price_usd=args.min_price,
+            max_total_cost_usd=args.max_cost,
+            enabled=not args.disabled,
+        )
+        rules = upsert_watch_rule(args.store, rule)
+        print(json.dumps({
+            "store": str(args.store),
+            "count": len(rules),
+            "rule": to_plain_dict(rule),
+        }, indent=2, ensure_ascii=False))
+        return
+
+    if args.action == "remove":
+        if not args.identifier:
+            raise SystemExit("watch-rule remove requires --identifier")
+        removed = delete_watch_rule(args.store, args.identifier)
+        print(json.dumps({
+            "store": str(args.store),
+            "removed": removed,
+            "count": len(load_watch_rules(args.store)),
+        }, indent=2, ensure_ascii=False))
+        return
+
+    if args.action == "init":
+        path = Path(args.store)
+        rules = load_watch_rules(path) if path.exists() else []
+        if not path.exists():
+            save_watch_rules(path, rules)
+        print(json.dumps({"store": str(path), "count": len(rules)}, indent=2, ensure_ascii=False))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Cross-border product profit analysis toolkit.")
     sub = parser.add_subparsers(dest="command")
@@ -217,6 +270,19 @@ def main() -> None:
     p_watch.add_argument("--max-cost", type=float, help="Maximum total cost USD")
     p_watch.add_argument("--format", choices=["json", "compact"], default="json", help="Output format")
 
+    p_watch_rule = sub.add_parser("watch-rule", help="Manage local JSON watch rules")
+    p_watch_rule.add_argument("action", choices=["list", "add", "remove", "init"], help="Rule action")
+    p_watch_rule.add_argument("--store", default="data/watch_rules.json", help="JSON watch rule store")
+    p_watch_rule.add_argument("--identifier", help="Product ID or title for remove")
+    p_watch_rule.add_argument("--product-id", help="Optional product/watch identifier")
+    p_watch_rule.add_argument("--title", help="Watch title")
+    p_watch_rule.add_argument("--min-margin", type=float, default=0.25, help="Minimum net margin")
+    p_watch_rule.add_argument("--min-roi", type=float, default=0.50, help="Minimum ROI")
+    p_watch_rule.add_argument("--min-profit", type=float, default=0.0, help="Minimum net profit USD")
+    p_watch_rule.add_argument("--min-price", type=float, help="Minimum selling price USD")
+    p_watch_rule.add_argument("--max-cost", type=float, help="Maximum total cost USD")
+    p_watch_rule.add_argument("--disabled", action="store_true", help="Create the rule disabled")
+
     args = parser.parse_args()
     if args.command == "analyze" or args.command is None:
         _cmd_analyze(args)
@@ -234,6 +300,8 @@ def main() -> None:
         _cmd_pipeline(args)
     elif args.command == "watch":
         _cmd_watch(args)
+    elif args.command == "watch-rule":
+        _cmd_watch_rule(args)
 
 
 if __name__ == "__main__":

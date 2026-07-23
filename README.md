@@ -416,6 +416,14 @@ $env:PYTHONIOENCODING="utf-8"
 python -m cross_border_profit_agent.cli watch "examples\sample_pipeline_input.json" --format compact
 ```
 
+管理本地监控规则：
+
+```powershell
+$env:PYTHONPATH="D:\cross-border-profit-agent\src"
+python -m cross_border_profit_agent.cli watch-rule list --store "examples\watch_rules.json"
+python -m cross_border_profit_agent.cli watch-rule add --store "data\watch_rules.json" --product-id "sku-1" --title "Silicone Dish Drying Mat" --min-margin 0.30 --min-roi 0.60
+```
+
 运行测试：
 
 ```powershell
